@@ -61,6 +61,11 @@ def setup_crash_logging() -> None:
 
 
 def main():
+    if "--mcp" in sys.argv:
+        from app.services.mcp_server import run_mcp_stdio
+        run_mcp_stdio()
+        return
+
     setup_crash_logging()
     app = QApplication(sys.argv)
 

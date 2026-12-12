@@ -29,3 +29,4 @@ dev = [
 [project.scripts]
 tams = "main:main"
 coaching-helper = "coaching_helper_main:main"
+tams-mcp = "tams_mcp_main:main"

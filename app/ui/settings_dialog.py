@@ -1,3 +1,4 @@
+import json
 import sys
 from datetime import time
 from pathlib import Path
@@ -337,6 +338,7 @@ class SettingsDialog(QDialog):
             ("◈", "WhatsApp"),
             ("⚡", "Automation"),
             ("◫", "Backup"),
+            ("✦", "AI / MCP"),
         ]
 
         for icon, name in items:
@@ -360,6 +362,7 @@ class SettingsDialog(QDialog):
         self.pages.addWidget(self.create_whatsapp_page())
         self.pages.addWidget(self.create_automation_page())
         self.pages.addWidget(self.create_backup_page())
+        self.pages.addWidget(self.create_mcp_page())
 
         body_layout.addWidget(self.pages)
 
@@ -1440,6 +1443,120 @@ class SettingsDialog(QDialog):
         outer_layout.setContentsMargins(0, 0, 0, 0)
         outer_layout.addWidget(scroll)
         return page
+
+    # ── TAB 5: AI / MCP INTEGRATION ────────────────────────────────────────────
+    def create_mcp_page(self):
+        from app.services.mcp_server import TOOL_REGISTRY, get_mcp_client_config, get_mcp_launch_command
+
+        page = QWidget()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet(
+            "QScrollArea { border: none; background: transparent; } "
+            "QScrollArea > QWidget > QWidget { background: transparent; }"
+        )
+
+        container = QWidget()
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(35, 30, 35, 30)
+        layout.setSpacing(16)
+
+        title = QLabel("AI Agent Integration (MCP)")
+        title.setObjectName("pageTitle")
+        description = QLabel(
+            "Connect Claude Desktop, Cursor, Antigravity, or any MCP-compatible AI agent "
+            "to TAMS. Upload a photo of a student sheet or register and let the AI add "
+            "students, mark attendance, record fees, or run bulk actions."
+        )
+        description.setObjectName("pageDescription")
+        description.setWordWrap(True)
+        layout.addWidget(title)
+        layout.addWidget(description)
+
+        # 1. MCP Server Configuration Card
+        cfg_card = QFrame()
+        cfg_card.setObjectName("settingsCard")
+        c_layout = QVBoxLayout(cfg_card)
+        c_layout.setContentsMargins(20, 18, 20, 18)
+        c_layout.setSpacing(10)
+
+        c_title = QLabel("MCP Client Configuration (stdio)")
+        c_title.setObjectName("cardTitle")
+        c_layout.addWidget(c_title)
+
+        cmd, cmd_args = get_mcp_launch_command()
+        full_cmd = " ".join([cmd, *cmd_args])
+        cmd_lbl = QLabel(f"Server Command: {full_cmd}")
+        cmd_lbl.setWordWrap(True)
+        cmd_lbl.setStyleSheet("font-family: monospace; font-size: 11px; color: #334155;")
+        c_layout.addWidget(cmd_lbl)
+
+        tools_lbl = QLabel(f"Available MCP Tools: {len(TOOL_REGISTRY)} tools (students, bulk import, batches, fees, attendance, tests, lessons, expenses, analytics, backups)")
+        tools_lbl.setWordWrap(True)
+        tools_lbl.setStyleSheet("font-size: 12px; color: #15803D; font-weight: 600;")
+        c_layout.addWidget(tools_lbl)
+
+        self.mcp_config_edit = QTextEdit()
+        self.mcp_config_edit.setReadOnly(True)
+        self.mcp_config_edit.setMinimumHeight(145)
+        self.mcp_config_edit.setStyleSheet(
+            "font-family: monospace; font-size: 12px; background-color: #F8FAFC; "
+            "border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px;"
+        )
+        self.mcp_config_edit.setPlainText(json.dumps(get_mcp_client_config("tams"), indent=2))
+        c_layout.addWidget(self.mcp_config_edit)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+        self.copy_mcp_btn = QPushButton("Copy MCP Config JSON")
+        self.copy_mcp_btn.setObjectName("primaryButton")
+        self.copy_mcp_btn.clicked.connect(self._on_copy_mcp_config)
+        self.mcp_copy_status_lbl = QLabel("")
+        self.mcp_copy_status_lbl.setStyleSheet("color: #15803D; font-weight: 600; font-size: 12px;")
+        btn_row.addWidget(self.copy_mcp_btn)
+        btn_row.addWidget(self.mcp_copy_status_lbl)
+        btn_row.addStretch()
+        c_layout.addLayout(btn_row)
+
+        layout.addWidget(cfg_card)
+
+        # 2. Example Teacher Workflow Card
+        guide_card = QFrame()
+        guide_card.setObjectName("settingsCard")
+        g_layout = QVBoxLayout(guide_card)
+        g_layout.setContentsMargins(20, 18, 20, 18)
+        g_layout.setSpacing(8)
+
+        g_title = QLabel("Quick Start: Import Students from a Sheet Photo")
+        g_title.setObjectName("cardTitle")
+        g_layout.addWidget(g_title)
+
+        steps_lbl = QLabel(
+            "1. Paste the JSON config above into your AI agent's MCP settings (e.g. Claude Desktop, Cursor, or Antigravity).\n"
+            "2. Take a photo of your student register or admission sheet and upload it to the AI chat.\n"
+            "3. Ask the AI: \"Read all students from this sheet photo and bulk-add them into TAMS.\"\n"
+            "4. The AI will check your batches, extract every student row, and call `bulk_create_students`."
+        )
+        steps_lbl.setWordWrap(True)
+        steps_lbl.setStyleSheet("font-size: 12px; color: #334155; line-height: 1.4;")
+        g_layout.addWidget(steps_lbl)
+
+        layout.addWidget(guide_card)
+        layout.addStretch()
+        scroll.setWidget(container)
+
+        outer_layout = QVBoxLayout(page)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.addWidget(scroll)
+        return page
+
+    def _on_copy_mcp_config(self):
+        clipboard = QApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(self.mcp_config_edit.toPlainText())
+            self.mcp_copy_status_lbl.setText("Copied to clipboard!")
+            QTimer.singleShot(2500, lambda: self.mcp_copy_status_lbl.setText(""))
 
     def load_backup_page(self):
         # 1. DB path and size

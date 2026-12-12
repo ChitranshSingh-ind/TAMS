@@ -58,12 +58,13 @@ def qapp():
 
 def test_settings_dialog_tabs_structure(qapp):
     dialog = SettingsDialog()
-    assert dialog.settings_menu.count() == 5
+    assert dialog.settings_menu.count() == 6
     assert "General" in dialog.settings_menu.item(0).text()
     assert "Batches" in dialog.settings_menu.item(1).text()
     assert "WhatsApp" in dialog.settings_menu.item(2).text()
     assert "Automation" in dialog.settings_menu.item(3).text()
     assert "Backup" in dialog.settings_menu.item(4).text()
+    assert "AI / MCP" in dialog.settings_menu.item(5).text()
     dialog.close()
 
 
